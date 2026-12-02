@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "176840768043",
+    "project_id": "reciclaya-60f01",
+    "storage_bucket": "reciclaya-60f01.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:176840768043:android:1da5a4c0da6af8bd20c86e",
+        "android_client_info": {
+          "package_name": "com.example.reciclaya"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA_X9ktItxqRk7xRhkt2nsOmsVtw7m5h90"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
