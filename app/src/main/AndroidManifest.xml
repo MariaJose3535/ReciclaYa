@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
         android:allowBackup="true"
@@ -11,6 +13,10 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar">
+
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="YOUR_GOOGLE_MAPS_API_KEY" />
 
         <activity
             android:name=".SplashActivity"
@@ -35,6 +41,18 @@
 
         <activity
             android:name=".RegisterActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.example.reciclaya.ui.dashboard.DashboardActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.example.reciclaya.ui.profile.ProfileActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.example.reciclaya.ui.map.MapPointsActivity"
             android:exported="false" />
 
         <activity
