@@ -1,6 +1,7 @@
 package com.example.reciclaya.ui.profile
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.EditText
@@ -8,12 +9,16 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import com.example.reciclaya.LoginActivity
 import com.example.reciclaya.R
 import com.example.reciclaya.databinding.ActivityProfileBinding
 import com.example.reciclaya.ui.dashboard.DashboardActivity
 import com.example.reciclaya.ui.map.MapPointsActivity
+import com.example.reciclaya.ui.settings.SettingsActivity
+import com.example.reciclaya.ui.challenges.ChallengesActivity
+import com.example.reciclaya.util.AppPrefs
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 import com.google.firebase.auth.FirebaseAuth
@@ -33,6 +38,36 @@ class ProfileActivity : AppCompatActivity() {
         cargarDatosExtrasIntent()
         setupObservers()
         setupListeners()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyThemeAndLanguage()
+    }
+
+    private fun applyThemeAndLanguage() {
+        val isDark = AppPrefs.isDarkMode(this)
+        val isEnglish = AppPrefs.getLanguage(this) == "English"
+
+        val rootBg = if (isDark) Color.parseColor("#121212") else ContextCompat.getColor(this, R.color.bg_light)
+        binding.root.setBackgroundColor(rootBg)
+
+        // Bottom nav
+        binding.tvNavHomeProfileText.text = if (isEnglish) "Home" else "Inicio"
+        binding.tvNavScanProfileText.text = if (isEnglish) "Scan" else "Escanear"
+        binding.tvNavStatsProfileText.text = if (isEnglish) "Stats" else "Stats"
+        binding.tvNavSettingsProfileText.text = if (isEnglish) "Settings" else "Ajustes"
+        binding.tvNavProfileSelectedText.text = if (isEnglish) "Profile" else "Perfil"
+
+        // Profile Menu & Header
+        binding.tvProfileTitle.text = if (isEnglish) "My profile" else "Mi perfil"
+        binding.tvMenuChallengesText.text = if (isEnglish) "🏆   Weekly challenges" else "🏆   Retos semanales"
+        binding.tvMenuMapText.text = if (isEnglish) "🗺️   Points map" else "🗺️   Mapa de puntos"
+        binding.tvMenuContactText.text = if (isEnglish) "📬   Contact" else "📬   Contacto"
+        binding.tvMenuLegalText.text = if (isEnglish) "📄   Legal & help" else "📄   Legal y ayuda"
+        binding.tvMenuRateText.text = if (isEnglish) "⭐   Rate app" else "⭐   Valorar la app"
+        binding.tvMenuSettingsText.text = if (isEnglish) "⚙️   Settings" else "⚙️   Configuración"
+        binding.tvMenuLogoutText.text = if (isEnglish) "🚪   Log out" else "🚪   Cerrar sesión"
     }
 
     private fun cargarDatosExtrasIntent() {
@@ -118,7 +153,7 @@ class ProfileActivity : AppCompatActivity() {
         }
 
         binding.btnMenuChallenges.setOnClickListener {
-            Toast.makeText(this, "🏆 Próximamente: Retos semanales ecológicos", Toast.LENGTH_SHORT).show()
+            startActivity(Intent(this, ChallengesActivity::class.java))
         }
 
         binding.btnMenuMap.setOnClickListener {
@@ -138,7 +173,20 @@ class ProfileActivity : AppCompatActivity() {
         }
 
         binding.btnMenuSettings.setOnClickListener {
-            Toast.makeText(this, "⚙️ Configuración de perfil", Toast.LENGTH_SHORT).show()
+            val intent = Intent(this, SettingsActivity::class.java).apply {
+                putExtra("EXTRA_USER_NAME", binding.tvProfileName.text.toString())
+                putExtra("EXTRA_USER_EMAIL", binding.tvProfileEmailCity.text.toString().substringBefore(" ·"))
+            }
+            startActivity(intent)
+        }
+
+        binding.navSettingsProfile.setOnClickListener {
+            val intent = Intent(this, SettingsActivity::class.java).apply {
+                putExtra("EXTRA_USER_NAME", binding.tvProfileName.text.toString())
+                putExtra("EXTRA_USER_EMAIL", binding.tvProfileEmailCity.text.toString().substringBefore(" ·"))
+            }
+            startActivity(intent)
+            finish()
         }
 
         binding.btnMenuLogout.setOnClickListener {

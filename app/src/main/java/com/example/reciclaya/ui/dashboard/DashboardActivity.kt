@@ -1,6 +1,8 @@
 package com.example.reciclaya.ui.dashboard
 
 import android.content.Intent
+import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.ArrayAdapter
@@ -9,6 +11,7 @@ import android.widget.Spinner
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.reciclaya.R
@@ -16,6 +19,9 @@ import com.example.reciclaya.databinding.ActivityDashboardBinding
 import com.example.reciclaya.LoginActivity
 import com.example.reciclaya.ui.profile.ProfileActivity
 import com.example.reciclaya.ui.map.MapPointsActivity
+import com.example.reciclaya.ui.settings.SettingsActivity
+import com.example.reciclaya.ui.challenges.ChallengesActivity
+import com.example.reciclaya.util.AppPrefs
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
 
@@ -39,6 +45,37 @@ class DashboardActivity : AppCompatActivity() {
         setupRecyclerViews()
         setupObservers()
         setupListeners()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyThemeAndLanguage()
+    }
+
+    private fun applyThemeAndLanguage() {
+        val isDark = AppPrefs.isDarkMode(this)
+        val isEnglish = AppPrefs.getLanguage(this) == "English"
+
+        val rootBg = if (isDark) Color.parseColor("#121212") else ContextCompat.getColor(this, R.color.bg_light)
+        binding.root.setBackgroundColor(rootBg)
+
+        // Bottom nav
+        binding.tvNavHomeText.text = if (isEnglish) "Home" else "Inicio"
+        binding.tvNavScanText.text = if (isEnglish) "Scan" else "Escanear"
+        binding.tvNavStatsText.text = "Stats"
+        binding.tvNavSettingsText.text = if (isEnglish) "Settings" else "Ajustes"
+        binding.tvNavProfileText.text = if (isEnglish) "Profile" else "Perfil"
+
+        // Quick actions & sections
+        binding.tvQuickScanLabel.text = if (isEnglish) "Scan" else "Escanear"
+        binding.tvQuickAddLabel.text = if (isEnglish) "Add" else "Agregar"
+        binding.tvQuickChallengesLabel.text = if (isEnglish) "Challenges" else "Retos"
+        binding.tvQuickMapLabel.text = if (isEnglish) "Map" else "Mapa"
+        binding.tvSectionMaterial.text = if (isEnglish) "By material" else "Por material"
+        binding.tvSectionRecientes.text = if (isEnglish) "Recent" else "Recientes"
+        binding.tvSectionReutilizado.text = if (isEnglish) "What did you reuse?" else "¿Qué reutilizó?"
+        binding.tvSeeAllRecientes.text = if (isEnglish) "See all" else "Ver todo"
+        binding.tvAddReused.text = if (isEnglish) "+ Add" else "+ Agregar"
     }
 
     private fun cargarDatosExtrasIntent() {
@@ -150,7 +187,7 @@ class DashboardActivity : AppCompatActivity() {
         }
 
         binding.btnQuickChallenges.setOnClickListener {
-            Toast.makeText(this, "🏆 Próximamente: Retos ecológicos semanales", Toast.LENGTH_SHORT).show()
+            startActivity(Intent(this, ChallengesActivity::class.java))
         }
 
         binding.btnQuickMap.setOnClickListener {
@@ -174,7 +211,11 @@ class DashboardActivity : AppCompatActivity() {
         }
 
         binding.navSettings.setOnClickListener {
-            Toast.makeText(this, "⚙️ Ajustes de cuenta", Toast.LENGTH_SHORT).show()
+            val intent = Intent(this, SettingsActivity::class.java).apply {
+                putExtra("EXTRA_USER_NAME", binding.tvUserName.text.toString().removeSuffix(" 👋").trim())
+                putExtra("EXTRA_USER_EMAIL", binding.tvUserEmail.text.toString().trim())
+            }
+            startActivity(intent)
         }
     }
 
@@ -184,7 +225,7 @@ class DashboardActivity : AppCompatActivity() {
         val spMaterial = view.findViewById<Spinner>(R.id.spDialogMaterial)
         val btnSave = view.findViewById<MaterialButton>(R.id.btnDialogSave)
 
-        val materiales = arrayOf("Plástico", "Metal", "Papel", "Vidrio", "Cartón")
+        val materiales = arrayOf("Plástico", "Metal", "Papel", "Vidrio", "Cartón", "Electrónico", "Orgánico")
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, materiales)
         spMaterial.adapter = adapter
 
@@ -207,11 +248,45 @@ class DashboardActivity : AppCompatActivity() {
                 "Vidrio" -> 12
                 "Papel" -> 8
                 "Cartón" -> 7
+                "Electrónico" -> 50
+                "Orgánico" -> 10
                 else -> 10
             }
 
             viewModel.agregarProductoEscaneado(name, material, puntos) { success, error ->
                 if (success) {
+                    val prefs = getSharedPreferences("reciclaya_prefs", Context.MODE_PRIVATE)
+
+                    val normMaterial = material.lowercase()
+                        .replace("á", "a")
+                        .replace("é", "e")
+                        .replace("í", "i")
+                        .replace("ó", "o")
+                        .replace("ú", "u")
+
+                    // Total scans (Reto 3: Escáner veloz, max 10)
+                    val totalScans = prefs.getInt("challenge_progress_3", 0)
+                    prefs.edit().putInt("challenge_progress_3", (totalScans + 1).coerceAtMost(10)).apply()
+
+                    when {
+                        normMaterial.contains("plast") -> {
+                            val count = prefs.getInt("challenge_progress_1", 0)
+                            prefs.edit().putInt("challenge_progress_1", (count + 1).coerceAtMost(5)).apply()
+                        }
+                        normMaterial.contains("vidrio") || normMaterial.contains("cristal") -> {
+                            val count = prefs.getInt("challenge_progress_4", 0)
+                            prefs.edit().putInt("challenge_progress_4", (count + 1).coerceAtMost(4)).apply()
+                        }
+                        normMaterial.contains("elect") || normMaterial.contains("aparato") -> {
+                            val count = prefs.getInt("challenge_progress_5", 0)
+                            prefs.edit().putInt("challenge_progress_5", (count + 1).coerceAtMost(1)).apply()
+                        }
+                        normMaterial.contains("organ") || normMaterial.contains("compost") -> {
+                            val count = prefs.getInt("challenge_progress_2", 0)
+                            prefs.edit().putInt("challenge_progress_2", (count + 1).coerceAtMost(3)).apply()
+                        }
+                    }
+
                     Toast.makeText(this, "¡Producto registrado! +$puntos eco-puntos", Toast.LENGTH_SHORT).show()
                     dialog.dismiss()
                 } else {

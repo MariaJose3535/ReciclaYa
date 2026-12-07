@@ -56,6 +56,14 @@
             android:exported="false" />
 
         <activity
+            android:name="com.example.reciclaya.ui.settings.SettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name="com.example.reciclaya.ui.challenges.ChallengesActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="false" />
 

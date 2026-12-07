@@ -259,6 +259,7 @@
                             android:textSize="22sp" />
 
                         <TextView
+                            android:id="@+id/tvQuickScanLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -292,6 +293,7 @@
                             android:textSize="22sp" />
 
                         <TextView
+                            android:id="@+id/tvQuickAddLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -325,6 +327,7 @@
                             android:textSize="22sp" />
 
                         <TextView
+                            android:id="@+id/tvQuickChallengesLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -358,6 +361,7 @@
                             android:textSize="22sp" />
 
                         <TextView
+                            android:id="@+id/tvQuickMapLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -372,6 +376,7 @@
 
             <!-- Sección Por Material -->
             <TextView
+                android:id="@+id/tvSectionMaterial"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
@@ -394,6 +399,7 @@
                 android:layout_marginTop="20dp">
 
                 <TextView
+                    android:id="@+id/tvSectionRecientes"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
@@ -429,6 +435,7 @@
                 android:layout_marginTop="20dp">
 
                 <TextView
+                    android:id="@+id/tvSectionReutilizado"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
@@ -521,6 +528,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavHomeText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Inicio"
@@ -544,6 +552,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavScanText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Escanear"
@@ -566,6 +575,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavStatsText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Stats"
@@ -588,6 +598,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavSettingsText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Ajustes"
@@ -610,6 +621,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavProfileText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Perfil"

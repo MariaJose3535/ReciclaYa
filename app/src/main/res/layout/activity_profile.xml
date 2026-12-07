@@ -58,6 +58,7 @@
                 </androidx.cardview.widget.CardView>
 
                 <TextView
+                    android:id="@+id/tvProfileTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp"
@@ -381,6 +382,7 @@
                         android:paddingHorizontal="16dp">
 
                         <TextView
+                            android:id="@+id/tvMenuChallengesText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_centerVertical="true"
@@ -416,6 +418,7 @@
                         android:paddingHorizontal="16dp">
 
                         <TextView
+                            android:id="@+id/tvMenuMapText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_centerVertical="true"
@@ -451,6 +454,7 @@
                         android:paddingHorizontal="16dp">
 
                         <TextView
+                            android:id="@+id/tvMenuContactText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_centerVertical="true"
@@ -486,6 +490,7 @@
                         android:paddingHorizontal="16dp">
 
                         <TextView
+                            android:id="@+id/tvMenuLegalText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_centerVertical="true"
@@ -521,6 +526,7 @@
                         android:paddingHorizontal="16dp">
 
                         <TextView
+                            android:id="@+id/tvMenuRateText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_centerVertical="true"
@@ -556,6 +562,7 @@
                         android:paddingHorizontal="16dp">
 
                         <TextView
+                            android:id="@+id/tvMenuSettingsText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_centerVertical="true"
@@ -599,6 +606,7 @@
                             android:textSize="16sp" />
 
                         <TextView
+                            android:id="@+id/tvMenuLogoutText"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
@@ -640,6 +648,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavHomeProfileText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Inicio"
@@ -662,6 +671,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavScanProfileText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Escanear"
@@ -684,6 +694,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavStatsProfileText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Stats"
@@ -706,6 +717,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavSettingsProfileText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Ajustes"
@@ -728,6 +740,7 @@
                 android:textSize="18sp" />
 
             <TextView
+                android:id="@+id/tvNavProfileSelectedText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Perfil"
