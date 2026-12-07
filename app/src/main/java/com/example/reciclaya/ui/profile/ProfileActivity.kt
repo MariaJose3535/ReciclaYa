@@ -18,6 +18,8 @@ import com.example.reciclaya.ui.dashboard.DashboardActivity
 import com.example.reciclaya.ui.map.MapPointsActivity
 import com.example.reciclaya.ui.settings.SettingsActivity
 import com.example.reciclaya.ui.challenges.ChallengesActivity
+import com.example.reciclaya.ui.stats.StatsActivity
+import com.example.reciclaya.ui.scanner.ScannerActivity
 import com.example.reciclaya.util.AppPrefs
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
@@ -202,8 +204,14 @@ class ProfileActivity : AppCompatActivity() {
             finish()
         }
 
+        binding.navScanProfile.setOnClickListener {
+            startActivity(Intent(this, ScannerActivity::class.java))
+            finish()
+        }
+
         binding.navStatsProfile.setOnClickListener {
-            binding.btnMenuMap.performClick()
+            startActivity(Intent(this, StatsActivity::class.java))
+            finish()
         }
     }
 

@@ -12,6 +12,8 @@ import com.example.reciclaya.databinding.ActivitySettingsBinding
 import com.example.reciclaya.ui.dashboard.DashboardActivity
 import com.example.reciclaya.ui.map.MapPointsActivity
 import com.example.reciclaya.ui.profile.ProfileActivity
+import com.example.reciclaya.ui.stats.StatsActivity
+import com.example.reciclaya.ui.scanner.ScannerActivity
 import com.google.firebase.auth.FirebaseAuth
 
 class SettingsActivity : AppCompatActivity() {
@@ -159,11 +161,12 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         binding.navScanSettings.setOnClickListener {
-            Toast.makeText(this, "📷 Abriendo escáner...", Toast.LENGTH_SHORT).show()
+            startActivity(Intent(this, ScannerActivity::class.java))
+            finish()
         }
 
         binding.navStatsSettings.setOnClickListener {
-            startActivity(Intent(this, MapPointsActivity::class.java))
+            startActivity(Intent(this, StatsActivity::class.java))
             finish()
         }
 

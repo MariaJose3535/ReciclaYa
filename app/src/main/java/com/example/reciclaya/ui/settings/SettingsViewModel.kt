@@ -1,6 +1,7 @@
 package com.example.reciclaya.ui.settings
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
@@ -27,14 +28,15 @@ class SettingsViewModel(
 ) : AndroidViewModel(application) {
 
     private val context = application.applicationContext
+    private val prefs = context.getSharedPreferences("reciclaya_prefs", Context.MODE_PRIVATE)
 
     private val _settingsState = MutableLiveData(
         SettingsState(
             darkMode = AppPrefs.isDarkMode(context),
             selectedTheme = AppPrefs.getTheme(context),
             selectedLanguage = AppPrefs.getLanguage(context),
-            notificationsEnabled = true,
-            weightUnit = "kg"
+            notificationsEnabled = prefs.getBoolean("notifications_enabled", true),
+            weightUnit = prefs.getString("weight_unit", "kg") ?: "kg"
         )
     )
     val settingsState: LiveData<SettingsState> get() = _settingsState
@@ -78,10 +80,12 @@ class SettingsViewModel(
     }
 
     fun setNotifications(enabled: Boolean) {
+        prefs.edit().putBoolean("notifications_enabled", enabled).commit()
         _settingsState.value = _settingsState.value?.copy(notificationsEnabled = enabled)
     }
 
     fun setWeightUnit(unit: String) {
+        prefs.edit().putString("weight_unit", unit).commit()
         _settingsState.value = _settingsState.value?.copy(weightUnit = unit)
     }
 }

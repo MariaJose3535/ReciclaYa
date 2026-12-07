@@ -73,4 +73,7 @@ dependencies {
     // Google Maps y Ubicación GPS
     implementation("com.google.android.gms:play-services-maps:19.0.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
+
+    // Google Play Services Code Scanner (Escáner de código de barras nativo)
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

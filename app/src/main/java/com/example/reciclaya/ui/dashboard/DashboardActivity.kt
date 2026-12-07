@@ -21,6 +21,8 @@ import com.example.reciclaya.ui.profile.ProfileActivity
 import com.example.reciclaya.ui.map.MapPointsActivity
 import com.example.reciclaya.ui.settings.SettingsActivity
 import com.example.reciclaya.ui.challenges.ChallengesActivity
+import com.example.reciclaya.ui.stats.StatsActivity
+import com.example.reciclaya.ui.scanner.ScannerActivity
 import com.example.reciclaya.util.AppPrefs
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.snackbar.Snackbar
@@ -175,7 +177,7 @@ class DashboardActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnQuickScan.setOnClickListener {
-            Toast.makeText(this, "📷 Abriendo módulo de escáner...", Toast.LENGTH_SHORT).show()
+            startActivity(Intent(this, ScannerActivity::class.java))
         }
 
         binding.btnQuickAdd.setOnClickListener {
@@ -203,11 +205,12 @@ class DashboardActivity : AppCompatActivity() {
         }
 
         binding.navScan.setOnClickListener {
-            binding.btnQuickScan.performClick()
+            startActivity(Intent(this, ScannerActivity::class.java))
         }
 
         binding.navStats.setOnClickListener {
-            startActivity(Intent(this, MapPointsActivity::class.java))
+            startActivity(Intent(this, StatsActivity::class.java))
+            finish()
         }
 
         binding.navSettings.setOnClickListener {
