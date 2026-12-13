@@ -1,310 +1,397 @@
 package com.example.reciclaya.ui.settings
 
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import com.example.reciclaya.util.observeAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
-import com.example.reciclaya.R
-import com.example.reciclaya.databinding.ActivitySettingsBinding
 import com.example.reciclaya.ui.dashboard.DashboardActivity
-import com.example.reciclaya.ui.map.MapPointsActivity
 import com.example.reciclaya.ui.profile.ProfileActivity
-import com.example.reciclaya.ui.stats.StatsActivity
 import com.example.reciclaya.ui.scanner.ScannerActivity
+import com.example.reciclaya.ui.stats.StatsActivity
+import com.example.reciclaya.ui.theme.ReciclaYaTheme
+import com.example.reciclaya.util.AppPrefs
 import com.google.firebase.auth.FirebaseAuth
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : ComponentActivity() {
 
-    private lateinit var binding: ActivitySettingsBinding
     private lateinit var viewModel: SettingsViewModel
-
-    private var isUpdatingUI = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivitySettingsBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
         val factory = SettingsViewModelFactory(application)
         viewModel = ViewModelProvider(this, factory)[SettingsViewModel::class.java]
 
-        cargarDatosUsuario()
-        setupObservers()
-        setupListeners()
-    }
+        val extraName = intent.getStringExtra("EXTRA_USER_NAME") ?: ""
+        val extraEmail = intent.getStringExtra("EXTRA_USER_EMAIL") ?: ""
 
-    private fun cargarDatosUsuario() {
-        val extraName = intent.getStringExtra("EXTRA_USER_NAME")
-        val extraEmail = intent.getStringExtra("EXTRA_USER_EMAIL")
-        val authUser = FirebaseAuth.getInstance().currentUser
+        setContent {
+            val isDark = AppPrefs.isDarkMode(this)
+            val isEnglish = AppPrefs.getLanguage(this) == "English"
 
-        val nombreMostrar = when {
-            !extraName.isNullOrBlank() -> extraName
-            !authUser?.displayName.isNullOrBlank() -> authUser?.displayName
-            !authUser?.email.isNullOrBlank() -> authUser?.email?.substringBefore("@")?.replaceFirstChar { it.uppercase() }
-            else -> "Ana García"
-        }
-
-        val correoMostrar = when {
-            !extraEmail.isNullOrBlank() -> extraEmail
-            !authUser?.email.isNullOrBlank() -> authUser?.email
-            else -> "ana@ejemplo.com"
-        }
-
-        binding.tvAccountName.text = nombreMostrar
-        binding.tvAccountEmail.text = correoMostrar
-        binding.tvAccountCity.text = "Ciudad de México"
-    }
-
-    private fun setupObservers() {
-        viewModel.userState.observe(this) { user ->
-            val extraName = intent.getStringExtra("EXTRA_USER_NAME")
-            val extraEmail = intent.getStringExtra("EXTRA_USER_EMAIL")
-            val authUser = FirebaseAuth.getInstance().currentUser
-
-            val nombreMostrar = when {
-                !extraName.isNullOrBlank() -> extraName
-                user.nombre.isNotBlank() && user.nombre != "Usuario ReciclaYa" -> user.nombre
-                !authUser?.displayName.isNullOrBlank() -> authUser?.displayName
-                user.correo.isNotBlank() -> user.correo.substringBefore("@").replaceFirstChar { it.uppercase() }
-                else -> "Ana García"
+            ReciclaYaTheme(darkTheme = isDark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    SettingsScreen(
+                        viewModel = viewModel,
+                        extraName = extraName,
+                        extraEmail = extraEmail,
+                        isEnglish = isEnglish,
+                        onBack = {
+                            val intent = Intent(this, DashboardActivity::class.java).apply {
+                                putExtra("EXTRA_USER_NAME", extraName)
+                                putExtra("EXTRA_USER_EMAIL", extraEmail)
+                            }
+                            startActivity(intent)
+                            finish()
+                        },
+                        onNavigateHome = { name, email ->
+                            val intent = Intent(this, DashboardActivity::class.java).apply {
+                                putExtra("EXTRA_USER_NAME", name)
+                                putExtra("EXTRA_USER_EMAIL", email)
+                            }
+                            startActivity(intent)
+                            finish()
+                        },
+                        onNavigateScan = {
+                            startActivity(Intent(this, ScannerActivity::class.java))
+                            finish()
+                        },
+                        onNavigateStats = {
+                            startActivity(Intent(this, StatsActivity::class.java))
+                            finish()
+                        },
+                        onNavigateProfile = { name, email ->
+                            val intent = Intent(this, ProfileActivity::class.java).apply {
+                                putExtra("EXTRA_USER_NAME", name)
+                                putExtra("EXTRA_USER_EMAIL", email)
+                            }
+                            startActivity(intent)
+                        }
+                    )
+                }
             }
-
-            val correoMostrar = when {
-                !extraEmail.isNullOrBlank() -> extraEmail
-                user.correo.isNotBlank() -> user.correo
-                !authUser?.email.isNullOrBlank() -> authUser?.email
-                else -> "ana@ejemplo.com"
-            }
-
-            binding.tvAccountName.text = nombreMostrar
-            binding.tvAccountEmail.text = correoMostrar
-        }
-
-        viewModel.settingsState.observe(this) { state ->
-            isUpdatingUI = true
-            binding.switchDarkMode.isChecked = state.darkMode
-            binding.switchNotifications.isChecked = state.notificationsEnabled
-
-            actualizarUiTema(state.selectedTheme)
-            actualizarUiIdioma(state.selectedLanguage)
-            actualizarUiUnidadPeso(state.weightUnit)
-            isUpdatingUI = false
         }
     }
+}
 
-    private fun setupListeners() {
-        // Botón regresar
-        binding.btnBackSettings.setOnClickListener {
-            val intent = Intent(this, DashboardActivity::class.java).apply {
-                putExtra("EXTRA_USER_NAME", binding.tvAccountName.text.toString())
-                putExtra("EXTRA_USER_EMAIL", binding.tvAccountEmail.text.toString())
-            }
-            startActivity(intent)
-            finish()
-        }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    extraName: String,
+    extraEmail: String,
+    isEnglish: Boolean,
+    onBack: () -> Unit,
+    onNavigateHome: (String, String) -> Unit,
+    onNavigateScan: () -> Unit,
+    onNavigateStats: () -> Unit,
+    onNavigateProfile: (String, String) -> Unit
+) {
+    val user by viewModel.userState.observeAsState(com.example.reciclaya.data.model.User())
+    val settings by viewModel.settingsState.observeAsState(SettingsState())
 
-        // Modo oscuro switch
-        binding.switchDarkMode.setOnCheckedChangeListener { _, isChecked ->
-            if (!isUpdatingUI) {
-                viewModel.setDarkMode(isChecked)
-            }
-        }
-
-        // Tarjetas de tema
-        binding.cardThemeLight.setOnClickListener {
-            viewModel.setTheme("Claro")
-        }
-
-        binding.cardThemeDark.setOnClickListener {
-            viewModel.setTheme("Oscuro")
-        }
-
-        // Selector de idioma
-        binding.cardLangEs.setOnClickListener {
-            viewModel.setLanguage("Español")
-            Toast.makeText(this, "🌐 Idioma cambiado a Español", Toast.LENGTH_SHORT).show()
-        }
-
-        binding.cardLangEn.setOnClickListener {
-            viewModel.setLanguage("English")
-            Toast.makeText(this, "🌐 Language changed to English", Toast.LENGTH_SHORT).show()
-        }
-
-        // Notificaciones
-        binding.switchNotifications.setOnCheckedChangeListener { _, isChecked ->
-            if (!isUpdatingUI) {
-                viewModel.setNotifications(isChecked)
-                Toast.makeText(this, if (isChecked) "🔔 Notificaciones activadas" else "🔕 Notificaciones desactivadas", Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        // Unidad de peso (kg / lb)
-        binding.tvUnitKg.setOnClickListener {
-            viewModel.setWeightUnit("kg")
-        }
-        binding.tvUnitLb.setOnClickListener {
-            viewModel.setWeightUnit("lb")
-        }
-
-        // Navegación inferior
-        binding.navHomeSettings.setOnClickListener {
-            val intent = Intent(this, DashboardActivity::class.java).apply {
-                putExtra("EXTRA_USER_NAME", binding.tvAccountName.text.toString())
-                putExtra("EXTRA_USER_EMAIL", binding.tvAccountEmail.text.toString())
-            }
-            startActivity(intent)
-            finish()
-        }
-
-        binding.navScanSettings.setOnClickListener {
-            startActivity(Intent(this, ScannerActivity::class.java))
-            finish()
-        }
-
-        binding.navStatsSettings.setOnClickListener {
-            startActivity(Intent(this, StatsActivity::class.java))
-            finish()
-        }
-
-        binding.navProfileSettings.setOnClickListener {
-            val intent = Intent(this, ProfileActivity::class.java).apply {
-                putExtra("EXTRA_USER_NAME", binding.tvAccountName.text.toString())
-                putExtra("EXTRA_USER_EMAIL", binding.tvAccountEmail.text.toString())
-            }
-            startActivity(intent)
-            finish()
-        }
+    val authUser = FirebaseAuth.getInstance().currentUser
+    val nombreMostrar = when {
+        extraName.isNotBlank() -> extraName
+        user.nombre.isNotBlank() && user.nombre != "Usuario ReciclaYa" -> user.nombre
+        !authUser?.displayName.isNullOrBlank() -> authUser?.displayName ?: "Ana García"
+        user.correo.isNotBlank() -> user.correo.substringBefore("@").replaceFirstChar { it.uppercase() }
+        else -> "Ana García"
     }
 
-    private fun actualizarUiTema(tema: String) {
-        val isDark = (tema == "Oscuro")
-        val greenColor = ContextCompat.getColor(this, R.color.green_primary)
+    val correoMostrar = when {
+        extraEmail.isNotBlank() -> extraEmail
+        user.correo.isNotBlank() -> user.correo
+        !authUser?.email.isNullOrBlank() -> authUser?.email ?: "ana@ejemplo.com"
+        else -> "ana@ejemplo.com"
+    }
 
-        val rootBg = if (isDark) Color.parseColor("#121212") else ContextCompat.getColor(this, R.color.bg_light)
-        val cardBg = if (isDark) Color.parseColor("#1E293B") else ContextCompat.getColor(this, R.color.white)
-        val textColor = if (isDark) Color.parseColor("#FFFFFF") else ContextCompat.getColor(this, R.color.text_dark)
-        val textGrayColor = if (isDark) Color.parseColor("#94A3B8") else ContextCompat.getColor(this, R.color.text_gray)
+    val context = androidx.compose.ui.platform.LocalContext.current
 
-        binding.rootLayout.setBackgroundColor(rootBg)
-        binding.scrollViewSettings.setBackgroundColor(rootBg)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (isEnglish) "Settings" else "Configuración") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                    label = { Text(if (isEnglish) "Home" else "Inicio") },
+                    selected = false,
+                    onClick = { onNavigateHome(nombreMostrar, correoMostrar) }
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
+                    label = { Text(if (isEnglish) "Scan" else "Escanear") },
+                    selected = false,
+                    onClick = onNavigateScan
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                    label = { Text("Stats") },
+                    selected = false,
+                    onClick = onNavigateStats
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text(if (isEnglish) "Settings" else "Ajustes") },
+                    selected = true,
+                    onClick = {}
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    label = { Text(if (isEnglish) "Profile" else "Perfil") },
+                    selected = false,
+                    onClick = { onNavigateProfile(nombreMostrar, correoMostrar) }
+                )
+            }
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Text(
+                text = if (isEnglish) "APPEARANCE" else "APARIENCIA",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(if (isEnglish) "Dark mode" else "Modo oscuro", fontWeight = FontWeight.SemiBold)
+                        Switch(
+                            checked = settings.darkMode,
+                            onCheckedChange = { viewModel.setDarkMode(it) }
+                        )
+                    }
 
-        val cards = listOf(binding.cardApariencia, binding.cardIdioma, binding.cardPreferencias, binding.cardCuenta, binding.btnBackSettings)
-        cards.forEach { it.setCardBackgroundColor(cardBg) }
-        binding.bottomNavigationContainerSettings.setBackgroundColor(cardBg)
+                    HorizontalDivider()
 
-        val titles = listOf(
-            binding.tvSettingsTitle, binding.tvModeDarkTitle, binding.tvThemeTitle,
-            binding.tvNotificationsTitle, binding.tvWeightUnitTitle,
-            binding.tvNameLabel, binding.tvEmailLabel, binding.tvCityLabel,
-            binding.tvAccountName, binding.tvAccountEmail, binding.tvAccountCity,
-            binding.tvNavHome, binding.tvNavScan, binding.tvNavStats, binding.tvNavSettings, binding.tvNavProfile
+                    Text(if (isEnglish) "Theme" else "Tema", fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        ThemeOptionCard(
+                            modifier = Modifier.weight(1f),
+                            title = if (isEnglish) "Light" else "Claro",
+                            isSelected = settings.selectedTheme == "Claro",
+                            onClick = { viewModel.setTheme("Claro") }
+                        )
+                        ThemeOptionCard(
+                            modifier = Modifier.weight(1f),
+                            title = if (isEnglish) "Dark" else "Oscuro",
+                            isSelected = settings.selectedTheme == "Oscuro",
+                            onClick = { viewModel.setTheme("Oscuro") }
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = if (isEnglish) "LANGUAGE" else "IDIOMA",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ThemeOptionCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Español",
+                        isSelected = settings.selectedLanguage == "Español",
+                        onClick = {
+                            viewModel.setLanguage("Español")
+                            Toast.makeText(context, "🌐 Idioma cambiado a Español", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                    ThemeOptionCard(
+                        modifier = Modifier.weight(1f),
+                        title = "English",
+                        isSelected = settings.selectedLanguage == "English",
+                        onClick = {
+                            viewModel.setLanguage("English")
+                            Toast.makeText(context, "🌐 Language changed to English", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
+            }
+
+            Text(
+                text = if (isEnglish) "PREFERENCES" else "PREFERENCIAS",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(if (isEnglish) "Notifications" else "Notificaciones", fontWeight = FontWeight.SemiBold)
+                        Switch(
+                            checked = settings.notificationsEnabled,
+                            onCheckedChange = {
+                                viewModel.setNotifications(it)
+                                Toast.makeText(context, if (it) "🔔 Notificaciones activadas" else "🔕 Notificaciones desactivadas", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(if (isEnglish) "Weight unit" else "Unidad de peso", fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                                .padding(4.dp)
+                        ) {
+                            listOf("kg", "lb").forEach { unit ->
+                                val isSelected = settings.weightUnit == unit
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                        .clickable { viewModel.setWeightUnit(unit) }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = unit,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = if (isEnglish) "ACCOUNT" else "CUENTA",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AccountDetailRow(label = if (isEnglish) "Name" else "Nombre", value = nombreMostrar)
+                    HorizontalDivider()
+                    AccountDetailRow(label = if (isEnglish) "Email" else "Correo", value = correoMostrar)
+                    HorizontalDivider()
+                    AccountDetailRow(label = if (isEnglish) "City" else "Ciudad", value = "Ciudad de México")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (isEnglish) "ReciclaYa v1.0.0 · Made with 💚" else "ReciclaYa v1.0.0 · Hecho con 💚",
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun ThemeOptionCard(modifier: Modifier = Modifier, title: String, isSelected: Boolean, onClick: () -> Unit) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
         )
-        titles.forEach { it.setTextColor(textColor) }
-        binding.tvNavSettings.setTextColor(greenColor)
-
-        val sections = listOf(binding.tvSectionApariencia, binding.tvSectionIdioma, binding.tvSectionPreferencias, binding.tvSectionCuenta, binding.tvFooterVersion)
-        sections.forEach { it.setTextColor(textGrayColor) }
-
-        if (tema == "Claro") {
-            binding.cardThemeLight.setCardBackgroundColor(Color.parseColor("#DCFCE7"))
-            binding.tvThemeLight.setTextColor(greenColor)
-
-            binding.cardThemeDark.setCardBackgroundColor(if (isDark) Color.parseColor("#334155") else Color.parseColor("#F8FAFC"))
-            binding.tvThemeDark.setTextColor(textGrayColor)
-        } else {
-            binding.cardThemeLight.setCardBackgroundColor(Color.parseColor("#334155"))
-            binding.tvThemeLight.setTextColor(textGrayColor)
-
-            binding.cardThemeDark.setCardBackgroundColor(Color.parseColor("#DCFCE7"))
-            binding.tvThemeDark.setTextColor(greenColor)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = title,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
+}
 
-    private fun actualizarUiIdioma(idioma: String) {
-        val greenButton = ContextCompat.getColor(this, R.color.green_button)
-        val white = ContextCompat.getColor(this, R.color.white)
-        val textGray = ContextCompat.getColor(this, R.color.text_gray)
-
-        if (idioma == "Español") {
-            binding.cardLangEs.setCardBackgroundColor(greenButton)
-            binding.tvLangEs.setTextColor(white)
-
-            binding.cardLangEn.setCardBackgroundColor(Color.parseColor("#F1F5F9"))
-            binding.tvLangEn.setTextColor(textGray)
-
-            // Textos en Español
-            binding.tvSettingsTitle.text = "Configuración"
-            binding.tvSectionApariencia.text = "APARIENCIA"
-            binding.tvModeDarkTitle.text = "Modo oscuro"
-            binding.tvThemeTitle.text = "Tema"
-            binding.tvThemeLight.text = "Claro"
-            binding.tvThemeDark.text = "Oscuro"
-            binding.tvSectionIdioma.text = "IDIOMA"
-            binding.tvSectionPreferencias.text = "PREFERENCIAS"
-            binding.tvNotificationsTitle.text = "Notificaciones"
-            binding.tvWeightUnitTitle.text = "Unidad de peso"
-            binding.tvSectionCuenta.text = "CUENTA"
-            binding.tvNameLabel.text = "Nombre"
-            binding.tvEmailLabel.text = "Correo"
-            binding.tvCityLabel.text = "Ciudad"
-            binding.tvFooterVersion.text = "ReciclaYa v1.0.0 · Hecho con 💚"
-            binding.tvNavHome.text = "Inicio"
-            binding.tvNavScan.text = "Escanear"
-            binding.tvNavStats.text = "Stats"
-            binding.tvNavSettings.text = "Ajustes"
-            binding.tvNavProfile.text = "Perfil"
-        } else {
-            binding.cardLangEs.setCardBackgroundColor(Color.parseColor("#F1F5F9"))
-            binding.tvLangEs.setTextColor(textGray)
-
-            binding.cardLangEn.setCardBackgroundColor(greenButton)
-            binding.tvLangEn.setTextColor(white)
-
-            // Textos en English
-            binding.tvSettingsTitle.text = "Settings"
-            binding.tvSectionApariencia.text = "APPEARANCE"
-            binding.tvModeDarkTitle.text = "Dark mode"
-            binding.tvThemeTitle.text = "Theme"
-            binding.tvThemeLight.text = "Light"
-            binding.tvThemeDark.text = "Dark"
-            binding.tvSectionIdioma.text = "LANGUAGE"
-            binding.tvSectionPreferencias.text = "PREFERENCES"
-            binding.tvNotificationsTitle.text = "Notifications"
-            binding.tvWeightUnitTitle.text = "Weight unit"
-            binding.tvSectionCuenta.text = "ACCOUNT"
-            binding.tvNameLabel.text = "Name"
-            binding.tvEmailLabel.text = "Email"
-            binding.tvCityLabel.text = "City"
-            binding.tvFooterVersion.text = "ReciclaYa v1.0.0 · Made with 💚"
-            binding.tvNavHome.text = "Home"
-            binding.tvNavScan.text = "Scan"
-            binding.tvNavStats.text = "Stats"
-            binding.tvNavSettings.text = "Settings"
-            binding.tvNavProfile.text = "Profile"
-        }
-    }
-
-    private fun actualizarUiUnidadPeso(unidad: String) {
-        val greenPrimary = ContextCompat.getColor(this, R.color.green_primary)
-        val textGray = ContextCompat.getColor(this, R.color.text_gray)
-        val white = ContextCompat.getColor(this, R.color.white)
-
-        if (unidad == "kg") {
-            binding.tvUnitKg.setBackgroundColor(white)
-            binding.tvUnitKg.setTextColor(greenPrimary)
-
-            binding.tvUnitLb.setBackgroundColor(Color.TRANSPARENT)
-            binding.tvUnitLb.setTextColor(textGray)
-        } else {
-            binding.tvUnitKg.setBackgroundColor(Color.TRANSPARENT)
-            binding.tvUnitKg.setTextColor(textGray)
-
-            binding.tvUnitLb.setBackgroundColor(white)
-            binding.tvUnitLb.setTextColor(greenPrimary)
-        }
+@Composable
+fun AccountDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontWeight = FontWeight.SemiBold)
     }
 }

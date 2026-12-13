@@ -3,31 +3,44 @@ package com.example.reciclaya.ui.scanner
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Bundle
 import android.provider.MediaStore
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.View
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import com.example.reciclaya.util.observeAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
-import com.example.reciclaya.R
-import com.example.reciclaya.databinding.ActivityScannerBinding
 import com.example.reciclaya.ui.dashboard.DashboardActivity
 import com.example.reciclaya.ui.profile.ProfileActivity
 import com.example.reciclaya.ui.settings.SettingsActivity
 import com.example.reciclaya.ui.stats.StatsActivity
+import com.example.reciclaya.ui.theme.ReciclaYaTheme
 import com.example.reciclaya.util.AppPrefs
 
-class ScannerActivity : AppCompatActivity() {
+class ScannerActivity : ComponentActivity() {
 
-    private lateinit var binding: ActivityScannerBinding
     private lateinit var viewModel: ScannerViewModel
-
-    private var isUpdatingFields = false
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -36,7 +49,6 @@ class ScannerActivity : AppCompatActivity() {
             abrirAppEscanerExterna()
         } else {
             Toast.makeText(this, "Permiso de cámara denegado. Puedes ingresar el código manualmente.", Toast.LENGTH_LONG).show()
-            binding.etManualCode.requestFocus()
         }
     }
 
@@ -46,34 +58,54 @@ class ScannerActivity : AppCompatActivity() {
         if (result.resultCode == RESULT_OK) {
             val rawCode = result.data?.getStringExtra("SCAN_RESULT")
             val codeToUse = if (!rawCode.isNullOrBlank()) rawCode else "7501055361326"
-
             val item = BarcodeCatalog.findByCode(codeToUse)
             val name = item?.name ?: "Producto escaneado"
-
             Toast.makeText(this, "¡Código escaneado: $codeToUse!", Toast.LENGTH_SHORT).show()
             viewModel.onBarcodeScanned(codeToUse, name)
         } else {
             Toast.makeText(this, "Escaneo cancelado. Ingresa el código manualmente.", Toast.LENGTH_SHORT).show()
-            binding.etManualCode.requestFocus()
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityScannerBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-
         val factory = ScannerViewModelFactory(application)
         viewModel = ViewModelProvider(this, factory)[ScannerViewModel::class.java]
 
-        setupObservers()
-        setupListeners()
-        applyThemeAndLanguage()
-    }
+        setContent {
+            val isDark = AppPrefs.isDarkMode(this)
+            val isEnglish = AppPrefs.getLanguage(this) == "English"
 
-    override fun onResume() {
-        super.onResume()
-        applyThemeAndLanguage()
+            ReciclaYaTheme(darkTheme = isDark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    ScannerScreen(
+                        viewModel = viewModel,
+                        isEnglish = isEnglish,
+                        onBack = { finish() },
+                        onStartCamera = { solicitarPermisoEIniciarEscaner() },
+                        onNavigateHome = {
+                            startActivity(Intent(this, DashboardActivity::class.java))
+                            finish()
+                        },
+                        onNavigateStats = {
+                            startActivity(Intent(this, StatsActivity::class.java))
+                            finish()
+                        },
+                        onNavigateSettings = {
+                            startActivity(Intent(this, SettingsActivity::class.java))
+                            finish()
+                        },
+                        onNavigateProfile = {
+                            startActivity(Intent(this, ProfileActivity::class.java))
+                            finish()
+                        }
+                    )
+                }
+            }
+        }
     }
 
     private fun solicitarPermisoEIniciarEscaner() {
@@ -88,16 +120,11 @@ class ScannerActivity : AppCompatActivity() {
         val scanIntent = Intent("com.google.zxing.client.android.SCAN").apply {
             putExtra("SCAN_MODE", "BAR_CODE_MODE")
         }
-
         try {
             if (scanIntent.resolveActivity(packageManager) != null) {
                 scannerAppLauncher.launch(scanIntent)
             } else {
-                try {
-                    scannerAppLauncher.launch(scanIntent)
-                } catch (e: Exception) {
-                    abrirCamaraSistemaFallback()
-                }
+                scannerAppLauncher.launch(scanIntent)
             }
         } catch (e: Exception) {
             abrirCamaraSistemaFallback()
@@ -107,232 +134,326 @@ class ScannerActivity : AppCompatActivity() {
     private fun abrirCamaraSistemaFallback() {
         try {
             val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-            if (cameraIntent.resolveActivity(packageManager) != null) {
-                scannerAppLauncher.launch(cameraIntent)
-            } else {
-                Toast.makeText(this, "Ingresa el código de barras manualmente.", Toast.LENGTH_SHORT).show()
-                binding.etManualCode.requestFocus()
-            }
+            scannerAppLauncher.launch(cameraIntent)
         } catch (e: Exception) {
             Toast.makeText(this, "Ingresa el código de barras manualmente.", Toast.LENGTH_SHORT).show()
-            binding.etManualCode.requestFocus()
         }
     }
+}
 
-    private fun setupObservers() {
-        viewModel.stepState.observe(this) { step ->
-            binding.layoutStep1.visibility = if (step == 1) View.VISIBLE else View.GONE
-            binding.layoutStep2.visibility = if (step == 2) View.VISIBLE else View.GONE
-            binding.layoutStep3.visibility = if (step == 3) View.VISIBLE else View.GONE
-        }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScannerScreen(
+    viewModel: ScannerViewModel,
+    isEnglish: Boolean,
+    onBack: () -> Unit,
+    onStartCamera: () -> Unit,
+    onNavigateHome: () -> Unit,
+    onNavigateStats: () -> Unit,
+    onNavigateSettings: () -> Unit,
+    onNavigateProfile: () -> Unit
+) {
+    val step by viewModel.stepState.observeAsState(1)
+    val detectedCode by viewModel.detectedCodeState.observeAsState("345656")
+    val productName by viewModel.productNameState.observeAsState("")
+    val productWeight by viewModel.productWeightState.observeAsState(0.030)
+    val selectedMaterial by viewModel.selectedMaterialState.observeAsState("Plástico")
+    val pointsPreview by viewModel.pointsPreviewState.observeAsState(10)
+    val co2Preview by viewModel.co2PreviewState.observeAsState(0.075)
 
-        viewModel.detectedCodeState.observe(this) { code ->
-            binding.tvDetectedCodeValue.text = code
-        }
+    var manualCodeInput by remember { mutableStateOf("") }
 
-        viewModel.productNameState.observe(this) { name ->
-            if (!isUpdatingFields && binding.etProductName.text.toString() != name) {
-                isUpdatingFields = true
-                binding.etProductName.setText(name)
-                isUpdatingFields = false
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        when (step) {
+                            1 -> if (isEnglish) "Scan code" else "Escanear código"
+                            2 -> if (isEnglish) "Scanned product" else "Producto escaneado"
+                            else -> if (isEnglish) "Registered!" else "¡Registrado!"
+                        }
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = {
+                        if (step > 1) viewModel.resetToStep1() else onBack()
+                    }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
+                    label = { Text(if (isEnglish) "Home" else "Inicio") },
+                    selected = false,
+                    onClick = onNavigateHome
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
+                    label = { Text(if (isEnglish) "Scan" else "Escanear") },
+                    selected = true,
+                    onClick = {}
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                    label = { Text("Stats") },
+                    selected = false,
+                    onClick = onNavigateStats
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    label = { Text(if (isEnglish) "Settings" else "Ajustes") },
+                    selected = false,
+                    onClick = onNavigateSettings
+                )
+                NavigationBarItem(
+                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    label = { Text(if (isEnglish) "Profile" else "Perfil") },
+                    selected = false,
+                    onClick = onNavigateProfile
+                )
             }
         }
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            when (step) {
+                1 -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = if (isEnglish) "Point at the product package" else "Apunta al empaque del producto",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
 
-        viewModel.productWeightState.observe(this) { weight ->
-            if (!isUpdatingFields && !binding.etProductWeight.hasFocus()) {
-                isUpdatingFields = true
-                val weightStr = if (weight == 0.0) "" else String.format(java.util.Locale.US, "%.3f", weight)
-                binding.etProductWeight.setText(weightStr)
-                isUpdatingFields = false
-            }
-        }
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(260.dp)
+                                .clickable { onStartCamera() },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                            shape = RoundedCornerShape(24.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("📷", fontSize = 64.sp)
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Text(
+                                        text = if (isEnglish) "Tap to open barcode scanner" else "Toca para abrir app de escáner",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
 
-        viewModel.selectedMaterialState.observe(this) { material ->
-            actualizarSeleccionMaterial(material)
-        }
+                        Spacer(modifier = Modifier.height(32.dp))
 
-        viewModel.pointsPreviewState.observe(this) { points ->
-            val co2 = viewModel.co2PreviewState.value ?: 0.075
-            val isEnglish = AppPrefs.getLanguage(this) == "English"
-            val text = if (isEnglish) "+$points ECO-POINTS · $co2 KG CO₂" else "+$points ECO-PUNTOS · $co2 KG CO₂"
-            binding.tvPointsCo2Preview.text = text
-            binding.tvSuccessPoints.text = if (isEnglish) "+$points ECO-POINTS" else "+$points ECO-PUNTOS"
-        }
+                        Text(
+                            text = if (isEnglish) "MANUAL INPUT" else "INGRESO MANUAL",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.align(Alignment.Start)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
 
-        viewModel.co2PreviewState.observe(this) { co2 ->
-            val points = viewModel.pointsPreviewState.value ?: 10
-            val isEnglish = AppPrefs.getLanguage(this) == "English"
-            val text = if (isEnglish) "+$points ECO-POINTS · $co2 KG CO₂" else "+$points ECO-PUNTOS · $co2 KG CO₂"
-            binding.tvPointsCo2Preview.text = text
-            binding.tvSuccessCo2.text = if (isEnglish) "$co2 kg CO₂ avoided" else "$co2 kg CO₂ evitado"
-        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = manualCodeInput,
+                                onValueChange = { manualCodeInput = it },
+                                label = { Text(if (isEnglish) "E.g. 7501055361326" else "Ej. 7501055361326") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    if (manualCodeInput.isNotBlank()) {
+                                        viewModel.onManualCodeEntered(manualCodeInput.trim())
+                                    }
+                                }
+                            ) {
+                                Text("OK")
+                            }
+                        }
+                    }
+                }
+                2 -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(24.dp)
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF16A34A)),
+                            shape = RoundedCornerShape(20.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(20.dp)) {
+                                Text(
+                                    text = if (isEnglish) "+$pointsPreview ECO-POINTS · $co2Preview KG CO₂" else "+$pointsPreview ECO-PUNTOS · $co2Preview KG CO₂",
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isEnglish) "$co2Preview kg CO₂ avoided" else "$co2Preview kg CO₂ evitado",
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
 
-        viewModel.errorMessageState.observe(this) { error ->
-            if (!error.isNullOrEmpty()) {
-                Toast.makeText(this, error, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
+                        Spacer(modifier = Modifier.height(20.dp))
 
-    private fun setupListeners() {
-        binding.btnBackStep1.setOnClickListener {
-            finish()
-        }
+                        Text(
+                            text = if (isEnglish) "Detected code: $detectedCode" else "Código detectado: $detectedCode",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
-        binding.btnBackStep2.setOnClickListener {
-            viewModel.resetToStep1()
-        }
+                        Spacer(modifier = Modifier.height(16.dp))
 
-        binding.btnSimulateCamera.setOnClickListener {
-            solicitarPermisoEIniciarEscaner()
-        }
+                        OutlinedTextField(
+                            value = productName,
+                            onValueChange = { viewModel.updateName(it) },
+                            label = { Text(if (isEnglish) "Product name" else "Nombre del producto") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-        binding.tvVisorText.setOnClickListener {
-            solicitarPermisoEIniciarEscaner()
-        }
+                        Spacer(modifier = Modifier.height(16.dp))
 
-        binding.btnManualOk.setOnClickListener {
-            val code = binding.etManualCode.text.toString().trim()
-            if (code.isEmpty()) {
-                binding.etManualCode.error = "Ingresa un código"
-                return@setOnClickListener
-            }
-            viewModel.onManualCodeEntered(code)
-        }
+                        OutlinedTextField(
+                            value = if (productWeight == 0.0) "" else productWeight.toString(),
+                            onValueChange = { viewModel.updateWeight(it.toDoubleOrNull() ?: 0.0) },
+                            label = { Text(if (isEnglish) "WEIGHT (kg)" else "PESO (kg)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
-        binding.etProductName.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (!isUpdatingFields) {
-                    viewModel.updateName(s?.toString() ?: "")
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        Text(
+                            text = if (isEnglish) "MATERIAL" else "MATERIAL",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val materials = listOf("Plástico", "Vidrio", "Papel", "Metal", "Orgánico", "Electrónico")
+                        val materialIcons = mapOf("Plástico" to "🧴", "Vidrio" to "🍾", "Papel" to "📦", "Metal" to "🥫", "Orgánico" to "🍌", "Electrónico" to "📱")
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            materials.chunked(2).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowItems.forEach { mat ->
+                                        val isSelected = selectedMaterial.equals(mat, ignoreCase = true)
+                                        Card(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clickable { viewModel.selectMaterial(mat) },
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = if (isSelected) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.surfaceVariant
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(16.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(materialIcons[mat] ?: "♻️", fontSize = 20.sp)
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = mat,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (isSelected) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        Button(
+                            onClick = { viewModel.registerProduct() },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Text(if (isEnglish) "Register ♻️" else "Registrar ♻️")
+                        }
+                    }
+                }
+                3 -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text("🎉", fontSize = 64.sp)
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = if (isEnglish) "Registered!" else "¡Registrado!",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = if (isEnglish) "+$pointsPreview ECO-POINTS" else "+$pointsPreview ECO-PUNTOS",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(32.dp))
+
+                        Button(
+                            onClick = { viewModel.resetToStep1() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (isEnglish) "Register another product" else "Registrar otro producto")
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedButton(
+                            onClick = onNavigateHome,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (isEnglish) "Return to Home" else "Volver a Inicio")
+                        }
+                    }
                 }
             }
-        })
-
-        binding.etProductWeight.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (!isUpdatingFields) {
-                    val input = s?.toString()?.trim() ?: ""
-                    val w = input.toDoubleOrNull() ?: 0.0
-                    viewModel.updateWeight(w)
-                }
-            }
-        })
-
-        binding.cardMatPlast.setOnClickListener { viewModel.selectMaterial("Plástico") }
-        binding.cardMatVidrio.setOnClickListener { viewModel.selectMaterial("Vidrio") }
-        binding.cardMatPapel.setOnClickListener { viewModel.selectMaterial("Papel") }
-        binding.cardMatMetal.setOnClickListener { viewModel.selectMaterial("Metal") }
-        binding.cardMatOrganico.setOnClickListener { viewModel.selectMaterial("Orgánico") }
-        binding.cardMatElectronico.setOnClickListener { viewModel.selectMaterial("Electrónico") }
-
-        binding.btnRegisterProduct.setOnClickListener {
-            viewModel.registerProduct()
         }
-
-        binding.btnScanAnother.setOnClickListener {
-            binding.etManualCode.setText("")
-            viewModel.resetToStep1()
-        }
-
-        binding.btnGoHome.setOnClickListener {
-            startActivity(Intent(this, DashboardActivity::class.java))
-            finish()
-        }
-
-        binding.navHomeScanner.setOnClickListener {
-            startActivity(Intent(this, DashboardActivity::class.java))
-            finish()
-        }
-        binding.navScanSelected.setOnClickListener {
-            viewModel.resetToStep1()
-        }
-        binding.navStatsScanner.setOnClickListener {
-            startActivity(Intent(this, StatsActivity::class.java))
-            finish()
-        }
-        binding.navSettingsScanner.setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-            finish()
-        }
-        binding.navProfileScanner.setOnClickListener {
-            startActivity(Intent(this, ProfileActivity::class.java))
-            finish()
-        }
-    }
-
-    private fun actualizarSeleccionMaterial(material: String) {
-        val greenColor = ContextCompat.getColor(this, R.color.green_primary)
-        val textGray = ContextCompat.getColor(this, R.color.text_gray)
-        val whiteColor = ContextCompat.getColor(this, R.color.white)
-        val mintColor = Color.parseColor("#DCFCE7")
-
-        val norm = material.lowercase()
-            .replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u")
-
-        val cards = listOf(
-            binding.cardMatPlast to binding.tvMatPlastText,
-            binding.cardMatVidrio to binding.tvMatVidrioText,
-            binding.cardMatPapel to binding.tvMatPapelText,
-            binding.cardMatMetal to binding.tvMatMetalText,
-            binding.cardMatOrganico to binding.tvMatOrganicoText,
-            binding.cardMatElectronico to binding.tvMatElectronicoText
-        )
-
-        val keys = listOf("plast", "vidrio", "papel", "metal", "organ", "elect")
-
-        cards.forEachIndexed { index, (card, textView) ->
-            val matches = norm.contains(keys[index])
-            if (matches) {
-                card.setCardBackgroundColor(mintColor)
-                textView.setTextColor(greenColor)
-            } else {
-                card.setCardBackgroundColor(whiteColor)
-                textView.setTextColor(textGray)
-            }
-        }
-    }
-
-    private fun applyThemeAndLanguage() {
-        val isDark = AppPrefs.isDarkMode(this)
-        val isEnglish = AppPrefs.getLanguage(this) == "English"
-
-        val rootBg = if (isDark) Color.parseColor("#121212") else ContextCompat.getColor(this, R.color.bg_light)
-        binding.rootLayoutScanner.setBackgroundColor(rootBg)
-
-        binding.tvStep1Title.text = if (isEnglish) "Scan code" else "Escanear código"
-        binding.tvStep1Subtitle.text = if (isEnglish) "Point at the product package" else "Apunta al empaque del producto"
-        binding.tvVisorText.text = if (isEnglish) "Tap to open barcode scanner" else "Toca para abrir app de escáner"
-        binding.tvSimulateText.text = if (isEnglish) "Tap to open scanner app" else "Pulsa para abrir app de escáner"
-        binding.tvManualLabel.text = if (isEnglish) "MANUAL INPUT" else "INGRESO MANUAL"
-        binding.etManualCode.hint = if (isEnglish) "E.g. 7501055361326" else "Ej. 7501055361326"
-
-        binding.tvStep2Title.text = if (isEnglish) "Scanned product" else "Producto escaneado"
-        binding.tvDetectedCodeLabel.text = if (isEnglish) "Detected code" else "Código detectado"
-        binding.tvProductNameLabel.text = if (isEnglish) "Product name" else "Nombre del producto"
-        binding.etProductName.hint = if (isEnglish) "Scanned product" else "Producto escaneado"
-        binding.tvWeightLabel.text = if (isEnglish) "WEIGHT (kg)" else "PESO (kg)"
-        binding.tvMaterialLabel.text = if (isEnglish) "MATERIAL" else "MATERIAL"
-
-        binding.tvMatPlastText.text = if (isEnglish) "Plastic" else "Plástico"
-        binding.tvMatVidrioText.text = if (isEnglish) "Glass" else "Vidrio"
-        binding.tvMatPapelText.text = if (isEnglish) "Paper" else "Papel"
-        binding.tvMatMetalText.text = if (isEnglish) "Metal" else "Metal"
-        binding.tvMatOrganicoText.text = if (isEnglish) "Organic" else "Orgánico"
-        binding.tvMatElectronicoText.text = if (isEnglish) "Electronic" else "Electrónico"
-        binding.btnRegisterProduct.text = if (isEnglish) "Register ♻️" else "Registrar ♻️"
-
-        binding.tvStep3Title.text = if (isEnglish) "Registered!" else "¡Registrado!"
-        binding.btnScanAnother.text = if (isEnglish) "Register another product" else "Registrar otro producto"
-        binding.btnGoHome.text = if (isEnglish) "Return to Home" else "Volver a Inicio"
-
-        binding.tvNavHomeScannerText.text = if (isEnglish) "Home" else "Inicio"
-        binding.tvNavScanScannerText.text = if (isEnglish) "Scan" else "Escanear"
-        binding.tvNavStatsScannerText.text = if (isEnglish) "Stats" else "Stats"
-        binding.tvNavSettingsScannerText.text = if (isEnglish) "Settings" else "Ajustes"
-        binding.tvNavProfileScannerText.text = if (isEnglish) "Profile" else "Perfil"
     }
 }

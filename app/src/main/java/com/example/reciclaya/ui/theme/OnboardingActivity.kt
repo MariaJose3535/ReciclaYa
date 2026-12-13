@@ -2,142 +2,202 @@ package com.example.reciclaya
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.RecyclerView
-import androidx.viewpager2.widget.ViewPager2
-import com.google.android.material.button.MaterialButton
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.reciclaya.LoginActivity
+import com.example.reciclaya.R
+import com.example.reciclaya.ui.theme.ReciclaYaTheme
+import kotlinx.coroutines.launch
 
 data class OnboardingSlide(
     val title: String,
     val description: String,
-    val bgColorRes: Int,
+    val bgColor: Color,
     val iconRes: Int
 )
 
-class OnboardingActivity : AppCompatActivity() {
-
-    private lateinit var viewPager: ViewPager2
-    private lateinit var dotsContainer: LinearLayout
-    private lateinit var btnNext: MaterialButton
-    private lateinit var btnSkip: MaterialButton
-
-    private val slides = listOf(
-        OnboardingSlide(
-            "Escanea cualquier\nproducto",
-            "Usa la cámara para leer el código de barras y descubre cómo reciclarlo.",
-            R.color.green_primary,
-            R.drawable.img_slide_1
-        ),
-        OnboardingSlide(
-            "Registra tu impacto",
-            "Cada ítem reciclado suma eco-puntos y reduce tu huella de carbono.",
-            R.color.blue_slide,
-            R.drawable.img_slide_2
-        ),
-        OnboardingSlide(
-            "Únete a la comunidad",
-            "Compite en retos, desbloquea logros y cuida el planeta junto a miles.",
-            R.color.purple_slide,
-            R.drawable.img_slide_3
-        )
-    )
+class OnboardingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_onboarding)
-
-        viewPager = findViewById(R.id.viewPager)
-        dotsContainer = findViewById(R.id.dotsContainer)
-        btnNext = findViewById(R.id.btnNext)
-        btnSkip = findViewById(R.id.btnSkip)
-
-        viewPager.adapter = OnboardingAdapter(slides)
-        setupDots(0)
-
-        viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                setupDots(position)
-                if (position == slides.size - 1) {
-                    btnNext.text = "Comenzar"
-                    btnSkip.text = "Ya tengo cuenta"
-                } else {
-                    btnNext.text = "Siguiente →"
-                    btnSkip.text = "Saltar"
+        setContent {
+            ReciclaYaTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    OnboardingScreen(
+                        onFinished = {
+                            startActivity(Intent(this, LoginActivity::class.java))
+                            finish()
+                        }
+                    )
                 }
             }
-        })
-
-        btnNext.setOnClickListener {
-            if (viewPager.currentItem < slides.size - 1) {
-                viewPager.currentItem += 1
-            } else {
-                goToLogin()
-            }
-        }
-
-        btnSkip.setOnClickListener {
-            goToLogin()
         }
     }
+}
 
-    private fun setupDots(currentPos: Int) {
-        dotsContainer.removeAllViews()
-        for (i in slides.indices) {
-            val dot = View(this).apply {
-                val width = if (i == currentPos) 24 else 8
-                val params = LinearLayout.LayoutParams(width * 2, 16)
-                params.setMargins(8, 0, 8, 0)
-                layoutParams = params
-                setBackgroundColor(
-                    ContextCompat.getColor(
-                        this@OnboardingActivity,
-                        if (i == currentPos) R.color.green_button else R.color.text_gray
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun OnboardingScreen(onFinished: () -> Unit) {
+    val slides = listOf(
+        OnboardingSlide(
+            title = "Escanea cualquier\nproducto",
+            description = "Usa la cámara para leer el código de barras y descubre cómo reciclarlo.",
+            bgColor = Color(0xFF16A34A),
+            iconRes = R.drawable.img_slide_1
+        ),
+        OnboardingSlide(
+            title = "Registra tu impacto",
+            description = "Cada ítem reciclado suma eco-puntos y reduce tu huella de carbono.",
+            bgColor = Color(0xFF0284C7),
+            iconRes = R.drawable.img_slide_2
+        ),
+        OnboardingSlide(
+            title = "Únete a la comunidad",
+            description = "Compite en retos, desbloquea logros y cuida el planeta junto a miles.",
+            bgColor = Color(0xFF7C3AED),
+            iconRes = R.drawable.img_slide_3
+        )
+    )
+
+    val pagerState = rememberPagerState(pageCount = { slides.size })
+    val coroutineScope = rememberCoroutineScope()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) { page ->
+            val slide = slides[page]
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.55f)
+                        .background(slide.bgColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = slide.iconRes),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(200.dp)
+                            .padding(16.dp)
                     )
-                )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.45f)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = slide.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = slide.description,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            dotsContainer.addView(dot)
-        }
-    }
-
-    private fun goToLogin() {
-        startActivity(Intent(this, LoginActivity::class.java))
-        finish()
-    }
-
-    inner class OnboardingAdapter(private val items: List<OnboardingSlide>) :
-        RecyclerView.Adapter<OnboardingAdapter.SlideViewHolder>() {
-
-        inner class SlideViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-            val topContainer: FrameLayout = view.findViewById(R.id.topContainer)
-            val ivIcon: ImageView = view.findViewById(R.id.ivSlideIcon)
-            val tvTitle: TextView = view.findViewById(R.id.tvSlideTitle)
-            val tvDesc: TextView = view.findViewById(R.id.tvSlideDesc)
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SlideViewHolder {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_onboarding_slide, parent, false)
-            return SlideViewHolder(view)
-        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 24.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    repeat(slides.size) { index ->
+                        val isSelected = pagerState.currentPage == index
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 4.dp)
+                                .height(8.dp)
+                                .width(if (isSelected) 24.dp else 8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
+                        )
+                    }
+                }
 
-        override fun onBindViewHolder(holder: SlideViewHolder, position: Int) {
-            val item = items[position]
-            holder.topContainer.setBackgroundColor(
-                ContextCompat.getColor(this@OnboardingActivity, item.bgColorRes)
-            )
-            holder.ivIcon.setImageResource(item.iconRes)
-            holder.tvTitle.text = item.title
-            holder.tvDesc.text = item.description
-        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onFinished) {
+                        Text(
+                            text = if (pagerState.currentPage == slides.size - 1) "Ya tengo cuenta" else "Saltar",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-        override fun getItemCount() = items.size
+                    Button(
+                        onClick = {
+                            if (pagerState.currentPage < slides.size - 1) {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                }
+                            } else {
+                                onFinished()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Text(
+                            text = if (pagerState.currentPage == slides.size - 1) "Comenzar" else "Siguiente →"
+                        )
+                    }
+                }
+            }
+        }
     }
 }
