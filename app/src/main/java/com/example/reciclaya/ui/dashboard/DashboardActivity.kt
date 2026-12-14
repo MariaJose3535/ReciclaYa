@@ -1,18 +1,16 @@
 package com.example.reciclaya.ui.dashboard
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -23,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
@@ -52,8 +51,9 @@ class DashboardActivity : ComponentActivity() {
         val extraEmail = intent.getStringExtra("EXTRA_USER_EMAIL") ?: ""
 
         setContent {
-            val isDark = AppPrefs.isDarkMode(this)
-            val isEnglish = AppPrefs.getLanguage(this) == "English"
+            val isDark by AppPrefs.darkModeFlow.collectAsState()
+            val language by AppPrefs.languageFlow.collectAsState()
+            val isEnglish = language == "English"
 
             ReciclaYaTheme(darkTheme = isDark) {
                 Surface(
@@ -79,51 +79,9 @@ class DashboardActivity : ComponentActivity() {
                                 putExtra("EXTRA_USER_EMAIL", email)
                             }
                             startActivity(intent)
-                        },
-                        onAddProduct = { name, material, puntos ->
-                            agregarProductoConLogicaRetos(name, material, puntos)
                         }
                     )
                 }
-            }
-        }
-    }
-
-    private fun agregarProductoConLogicaRetos(name: String, material: String, puntos: Int) {
-        viewModel.agregarProductoEscaneado(name, material, puntos) { success, error ->
-            if (success) {
-                val prefs = getSharedPreferences("reciclaya_prefs", Context.MODE_PRIVATE)
-                val normMaterial = material.lowercase()
-                    .replace("á", "a")
-                    .replace("é", "e")
-                    .replace("í", "i")
-                    .replace("ó", "o")
-                    .replace("ú", "u")
-
-                val totalScans = prefs.getInt("challenge_progress_3", 0)
-                prefs.edit().putInt("challenge_progress_3", (totalScans + 1).coerceAtMost(10)).apply()
-
-                when {
-                    normMaterial.contains("plast") -> {
-                        val count = prefs.getInt("challenge_progress_1", 0)
-                        prefs.edit().putInt("challenge_progress_1", (count + 1).coerceAtMost(5)).apply()
-                    }
-                    normMaterial.contains("vidrio") || normMaterial.contains("cristal") -> {
-                        val count = prefs.getInt("challenge_progress_4", 0)
-                        prefs.edit().putInt("challenge_progress_4", (count + 1).coerceAtMost(4)).apply()
-                    }
-                    normMaterial.contains("elect") || normMaterial.contains("aparato") -> {
-                        val count = prefs.getInt("challenge_progress_5", 0)
-                        prefs.edit().putInt("challenge_progress_5", (count + 1).coerceAtMost(1)).apply()
-                    }
-                    normMaterial.contains("organ") || normMaterial.contains("compost") -> {
-                        val count = prefs.getInt("challenge_progress_2", 0)
-                        prefs.edit().putInt("challenge_progress_2", (count + 1).coerceAtMost(3)).apply()
-                    }
-                }
-                Toast.makeText(this, "¡Producto registrado! +$puntos eco-puntos", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Error: $error", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -141,29 +99,31 @@ fun DashboardScreen(
     onNavigateMap: () -> Unit,
     onNavigateProfile: () -> Unit,
     onNavigateStats: () -> Unit,
-    onNavigateSettings: (String, String) -> Unit,
-    onAddProduct: (String, String, Int) -> Unit
+    onNavigateSettings: (String, String) -> Unit
 ) {
     val user by viewModel.userState.observeAsState(User())
     val ecoPuntos by viewModel.ecoPuntosState.observeAsState(EcoPuntos())
     val materialStats by viewModel.materialStatsState.observeAsState(emptyList())
-    val productosEscaneados by viewModel.productosEscaneadosState.observeAsState(emptyList())
-    val productosReutilizados by viewModel.productosReutilizadosState.observeAsState(emptyList())
+    val recientes by viewModel.productosEscaneadosState.observeAsState(emptyList())
+    val reutilizados by viewModel.productosReutilizadosState.observeAsState(emptyList())
     val isLoading by viewModel.isLoading.observeAsState(false)
 
     var showAddDialog by remember { mutableStateOf(false) }
 
+    val authUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
     val nombreMostrar = when {
         extraName.isNotBlank() -> extraName
         user.nombre.isNotBlank() && user.nombre != "Usuario ReciclaYa" -> user.nombre
+        !authUser?.displayName.isNullOrBlank() -> authUser?.displayName ?: "Ana García"
         user.correo.isNotBlank() -> user.correo.substringBefore("@").replaceFirstChar { it.uppercase() }
-        else -> "Usuario ReciclaYa"
+        else -> "Ana García"
     }
 
     val correoMostrar = when {
         extraEmail.isNotBlank() -> extraEmail
         user.correo.isNotBlank() -> user.correo
-        else -> ""
+        !authUser?.email.isNullOrBlank() -> authUser?.email ?: "ana@ejemplo.com"
+        else -> "ana@ejemplo.com"
     }
 
     Scaffold(
@@ -200,244 +160,171 @@ fun DashboardScreen(
                     onClick = onNavigateProfile
                 )
             }
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Agregar producto")
-            }
         }
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            LazyColumn(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                // Header Greeting & Profile Avatar
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = if (isEnglish) "Welcome back" else "Hola de nuevo",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "$nombreMostrar 👋",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .clickable { onNavigateProfile() },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column {
-                            Text(
-                                text = "$nombreMostrar 👋",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (correoMostrar.isNotBlank()) {
-                                Text(
-                                    text = correoMostrar,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = onNavigateProfile,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer)
-                        ) {
-                            Text("👤", fontSize = 22.sp)
-                        }
+                        Text("👤", fontSize = 20.sp)
                     }
                 }
 
                 // Green Eco-Puntos Card
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF16A34A)),
-                        shape = RoundedCornerShape(20.dp)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text("Eco-Puntos totales", color = Color.White.copy(alpha = 0.8f), fontSize = 14.sp)
-                                    Text(
-                                        text = "${ecoPuntos.puntosTotales}",
-                                        color = Color.White,
-                                        fontSize = 36.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                Surface(
-                                    color = Color.White.copy(alpha = 0.2f),
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Text(
-                                        text = ecoPuntos.nivel.ifBlank { "Brote 🌿" },
-                                        color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
+                        Text(
+                            text = if (isEnglish) "MY ECO-POINTS" else "MIS ECO-PUNTOS",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = ecoPuntos.puntosTotales.toString(),
+                            style = MaterialTheme.typography.displayMedium,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f)
+                        ) {
+                            Text(
+                                text = ecoPuntos.nivel,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.3f))
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                EcoStatItem("♻️", "${ecoPuntos.kgReciclados} kg", "Reciclado")
-                                EcoStatItem("🌍", "${ecoPuntos.co2Evitado} kg", "CO2 Evitado")
-                                EcoStatItem("📦", "${ecoPuntos.itemsReciclados}", "Items")
-                            }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            MetricColumn(title = if (isEnglish) "KG RECYCLED" else "KG RECICLADOS", value = "${ecoPuntos.kgReciclados} kg")
+                            MetricColumn(title = if (isEnglish) "CO₂ AVOIDED" else "CO₂ EVITADO", value = "${ecoPuntos.co2Evitado} kg")
+                            MetricColumn(title = if (isEnglish) "ITEMS" else "ÍTEMS", value = ecoPuntos.itemsReciclados.toString())
                         }
                     }
                 }
 
-                // Quick Action Buttons Row
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        QuickActionButton("📸", if (isEnglish) "Scan" else "Escanear", onNavigateScan)
-                        QuickActionButton("➕", if (isEnglish) "Add" else "Agregar", { showAddDialog = true })
-                        QuickActionButton("🏆", if (isEnglish) "Challenges" else "Retos", onNavigateChallenges)
-                        QuickActionButton("🗺️", if (isEnglish) "Map" else "Mapa", onNavigateMap)
+                // Quick Actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickActionButton(modifier = Modifier.weight(1f), icon = "📷", label = if (isEnglish) "Scan" else "Escanear", onClick = onNavigateScan)
+                    QuickActionButton(modifier = Modifier.weight(1f), icon = "✏️", label = if (isEnglish) "Add" else "Agregar", onClick = { showAddDialog = true })
+                    QuickActionButton(modifier = Modifier.weight(1f), icon = "🏆", label = if (isEnglish) "Challenges" else "Retos", onClick = onNavigateChallenges)
+                    QuickActionButton(modifier = Modifier.weight(1f), icon = "🗺️", label = if (isEnglish) "Map" else "Mapa", onClick = onNavigateMap)
+                }
+
+                // Por Material
+                Text(
+                    text = if (isEnglish) "By material" else "Por material",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                if (materialStats.isEmpty()) {
+                    Text(if (isEnglish) "No materials yet" else "Sin materiales registrados", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        materialStats.forEach { stat ->
+                            MaterialStatCard(stat = stat)
+                        }
                     }
                 }
 
-                // Section: Material Distribution
-                item {
+                // Recientes
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = if (isEnglish) "By material" else "Por material",
+                        text = if (isEnglish) "Recent" else "Recientes",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
-                }
-
-                items(materialStats) { stat ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(stat.emoji, fontSize = 24.sp)
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(stat.material, fontWeight = FontWeight.Bold)
-                                    Text("${stat.cantidad} items", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                            Text("${stat.porcentaje}%", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        }
+                    TextButton(onClick = onNavigateStats) {
+                        Text(if (isEnglish) "See all" else "Ver todo", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                 }
-
-                // Recent Scans Section
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isEnglish) "Recent" else "Recientes",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        TextButton(onClick = onNavigateScan) {
-                            Text(if (isEnglish) "See all" else "Ver todo")
-                        }
-                    }
-                }
-
-                if (productosEscaneados.isEmpty()) {
-                    item {
-                        Text(
-                            text = "No hay productos escaneados aún. ¡Empieza a escanear!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                if (recientes.isEmpty()) {
+                    Text(if (isEnglish) "No recent scans" else "No hay escaneos recientes", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    items(productosEscaneados.take(5)) { prod ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(prod.nombreProducto, fontWeight = FontWeight.Bold)
-                                    Text(prod.material, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        text = "+${prod.puntos} pts",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        recientes.take(3).forEach { item ->
+                            RecentItemCard(item = item)
                         }
                     }
                 }
 
-                // Reused items list section
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isEnglish) "What did you reuse?" else "¿Qué reutilizó?",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        TextButton(onClick = { showAddDialog = true }) {
-                            Text(if (isEnglish) "+ Add" else "+ Agregar")
-                        }
+                // ¿Qué reutilizó?
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isEnglish) "What was reused?" else "¿Qué reutilizó?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(onClick = { showAddDialog = true }) {
+                        Text(if (isEnglish) "+ Add" else "+ Agregar", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                 }
-
-                if (productosReutilizados.isEmpty()) {
-                    item {
-                        Text(
-                            text = "Registra tus manualidades o reutilizaciones.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                if (reutilizados.isEmpty()) {
+                    Text(if (isEnglish) "No reused items" else "No hay ítems reutilizados", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    items(productosReutilizados) { rev ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(rev.productoOriginal, fontWeight = FontWeight.Bold)
-                                Text("Reutilización: ${rev.reutilizacion}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        reutilizados.take(3).forEach { item ->
+                            ReusedItemCard(item = item)
                         }
                     }
                 }
@@ -451,87 +338,186 @@ fun DashboardScreen(
 
     if (showAddDialog) {
         AddProductDialog(
+            isEnglish = isEnglish,
             onDismiss = { showAddDialog = false },
-            onSave = { name, material, points ->
-                onAddProduct(name, material, points)
-                showAddDialog = false
+            onSave = { name, material, puntos ->
+                viewModel.agregarProductoEscaneado(name, material, puntos) { success, _ ->
+                    if (success) {
+                        showAddDialog = false
+                    }
+                }
             }
         )
     }
 }
 
 @Composable
-fun EcoStatItem(emoji: String, value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(emoji, fontSize = 20.sp)
-        Text(value, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        Text(label, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+fun MetricColumn(title: String, value: String) {
+    Column {
+        Text(title, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
     }
 }
 
 @Composable
-fun QuickActionButton(emoji: String, label: String, onClick: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(8.dp)
+fun QuickActionButton(modifier: Modifier = Modifier, icon: String, label: String, onClick: () -> Unit) {
+    Card(
+        modifier = modifier
+            .height(80.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
-        Surface(
-            modifier = Modifier.size(56.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.primaryContainer
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(emoji, fontSize = 24.sp)
-            }
+            Text(icon, fontSize = 22.sp)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddProductDialog(
-    onDismiss: () -> Unit,
-    onSave: (String, String, Int) -> Unit
-) {
+fun MaterialStatCard(stat: MaterialStat) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(stat.emoji, fontSize = 18.sp)
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(stat.material, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(stat.cantidad.toString(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LinearProgressIndicator(
+                progress = { stat.porcentaje / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+fun RecentItemCard(item: ProductoEscaneado) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                val icon = when {
+                    item.material.contains("plast", ignoreCase = true) -> "🧴"
+                    item.material.contains("metal", ignoreCase = true) -> "🥫"
+                    item.material.contains("papel", ignoreCase = true) -> "📦"
+                    item.material.contains("vidrio", ignoreCase = true) -> "🍾"
+                    else -> "♻️"
+                }
+                Text(icon, fontSize = 20.sp)
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(item.nombreProducto, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(item.material, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("+${item.puntos} pts", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+fun ReusedItemCard(item: ProductoReutilizado) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("🌱", fontSize = 20.sp)
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(item.productoOriginal, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text("↳ ${item.reutilizacion}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+            }
+            Text("+${item.puntos} pts", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+fun AddProductDialog(isEnglish: Boolean, onDismiss: () -> Unit, onSave: (String, String, Int) -> Unit) {
     var productName by remember { mutableStateOf("") }
     var selectedMaterial by remember { mutableStateOf("Plástico") }
-    val materials = listOf("Plástico", "Metal", "Papel", "Vidrio", "Cartón", "Electrónico", "Orgánico")
+    val materials = listOf("Plástico", "Metal", "Papel", "Vidrio", "Cartón")
     var expanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Registrar Producto") },
+        title = { Text(if (isEnglish) "Add Recycled Product" else "Agregar Producto Reciclado") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = productName,
                     onValueChange = { productName = it },
-                    label = { Text("Nombre del producto") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = { Text(if (isEnglish) "Product name" else "Nombre del producto") },
+                    singleLine = true
                 )
 
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded }
-                ) {
-                    OutlinedTextField(
-                        value = selectedMaterial,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Material") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
+                Box {
+                    OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${if (isEnglish) "Material" else "Material"}: $selectedMaterial")
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         materials.forEach { mat ->
                             DropdownMenuItem(
                                 text = { Text(mat) },
@@ -549,26 +535,24 @@ fun AddProductDialog(
             Button(
                 onClick = {
                     if (productName.isNotBlank()) {
-                        val puntos = when (selectedMaterial) {
+                        val pts = when (selectedMaterial) {
                             "Metal" -> 15
                             "Plástico" -> 10
                             "Vidrio" -> 12
                             "Papel" -> 8
                             "Cartón" -> 7
-                            "Electrónico" -> 50
-                            "Orgánico" -> 10
                             else -> 10
                         }
-                        onSave(productName, selectedMaterial, puntos)
+                        onSave(productName.trim(), selectedMaterial, pts)
                     }
                 }
             ) {
-                Text("Guardar")
+                Text(if (isEnglish) "Save" else "Guardar")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+                Text(if (isEnglish) "Cancel" else "Cancelar")
             }
         }
     )

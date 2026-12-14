@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
@@ -31,9 +29,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import com.example.reciclaya.data.model.CentroReciclaje
 import com.example.reciclaya.ui.theme.ReciclaYaTheme
+import com.example.reciclaya.util.AppPrefs
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.SupportMapFragment
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MarkerOptions
 
 class MapPointsActivity : ComponentActivity() {
 
@@ -45,24 +46,29 @@ class MapPointsActivity : ComponentActivity() {
         val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
                 permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (!granted) {
-            Toast.makeText(this, "Permiso de ubicación denegado. Mostrando vista general.", Toast.LENGTH_SHORT).show()
+            // Permiso denegado, manejado silenciosamente
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        viewModel = ViewModelProvider(this, MapPointsViewModelFactory())[MapPointsViewModel::class.java]
+        val factory = MapPointsViewModelFactory()
+        viewModel = ViewModelProvider(this, factory)[MapPointsViewModel::class.java]
 
         solicitarPermisosUbicacion()
 
         setContent {
-            ReciclaYaTheme {
+            val isDark = AppPrefs.isDarkMode(this)
+            val isEnglish = AppPrefs.getLanguage(this) == "English"
+
+            ReciclaYaTheme(darkTheme = isDark) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
                     MapPointsScreen(
                         viewModel = viewModel,
+                        isEnglish = isEnglish,
                         onBack = { finish() },
                         onGetDirections = { centro ->
                             generarRutaGpsGoogleMaps(centro)
@@ -99,6 +105,7 @@ class MapPointsActivity : ComponentActivity() {
 @Composable
 fun MapPointsScreen(
     viewModel: MapPointsViewModel,
+    isEnglish: Boolean,
     onBack: () -> Unit,
     onGetDirections: (CentroReciclaje) -> Unit
 ) {
@@ -107,13 +114,31 @@ fun MapPointsScreen(
     val isLoading by viewModel.isLoading.observeAsState(false)
 
     var selectedCentro by remember { mutableStateOf<CentroReciclaje?>(null) }
+    var googleMapInstance by remember { mutableStateOf<GoogleMap?>(null) }
 
     val filters = listOf("Todos", "Plástico", "Metal", "Papel", "Vidrio", "Cartón", "Electrónicos")
+
+    // Mantener los marcadores fijos y actualizados en el mapa cuando cambian los centros
+    LaunchedEffect(centros, googleMapInstance) {
+        googleMapInstance?.let { map ->
+            map.clear()
+            for (centro in centros) {
+                val pos = LatLng(centro.latitud, centro.longitud)
+                val marker = map.addMarker(
+                    MarkerOptions()
+                        .position(pos)
+                        .title(centro.nombre)
+                        .snippet("${centro.kmDistancia} km · ${centro.estado}")
+                )
+                marker?.tag = centro
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Centros de Reciclaje") },
+                title = { Text(if (isEnglish) "Recycling Points" else "Puntos de reciclaje") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
@@ -141,6 +166,7 @@ fun MapPointsScreen(
                         val mapFragment = SupportMapFragment.newInstance()
                         fragmentManager?.beginTransaction()?.replace(view.id, mapFragment)?.commit()
                         mapFragment.getMapAsync { googleMap ->
+                            googleMapInstance = googleMap
                             googleMap.uiSettings.isZoomControlsEnabled = true
                             val ags = LatLng(21.8853, -102.2916)
                             googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(ags, 13f))

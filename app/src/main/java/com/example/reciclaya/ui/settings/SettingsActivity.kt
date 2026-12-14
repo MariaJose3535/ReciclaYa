@@ -47,8 +47,9 @@ class SettingsActivity : ComponentActivity() {
         val extraEmail = intent.getStringExtra("EXTRA_USER_EMAIL") ?: ""
 
         setContent {
-            val isDark = AppPrefs.isDarkMode(this)
-            val isEnglish = AppPrefs.getLanguage(this) == "English"
+            val isDark by AppPrefs.darkModeFlow.collectAsState()
+            val language by AppPrefs.languageFlow.collectAsState()
+            val isEnglish = language == "English"
 
             ReciclaYaTheme(darkTheme = isDark) {
                 Surface(
@@ -345,7 +346,7 @@ fun SettingsScreen(
                     HorizontalDivider()
                     AccountDetailRow(label = if (isEnglish) "Email" else "Correo", value = correoMostrar)
                     HorizontalDivider()
-                    AccountDetailRow(label = if (isEnglish) "City" else "Ciudad", value = "Ciudad de México")
+                    AccountDetailRow(label = if (isEnglish) "City" else "Ciudad", value = "Aguascalientes")
                 }
             }
 
@@ -386,7 +387,7 @@ fun ThemeOptionCard(modifier: Modifier = Modifier, title: String, isSelected: Bo
 }
 
 @Composable
-fun AccountDetailRow(label: String, value: String) {
+fun AccountDetailRow(label: String, value: String, modifier: Modifier = Modifier) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
